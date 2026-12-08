@@ -11,7 +11,6 @@ async function enableMocking() {
 }
 
 enableMocking().then(() => {
-  تاا
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <App />
