@@ -1,7 +1,4 @@
-import type {
-  RefundTransaction,
-  TransactionStatus,
-} from "../../transactions/types/transaction";
+import type { RefundTransaction, TransactionStatus } from "./transaction";
 
 export type Refund = RefundTransaction;
 
