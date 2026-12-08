@@ -1,10 +1,8 @@
-export type RefundStatus = "pending" | "success" | "failed";
+import type {
+  RefundTransaction,
+  TransactionStatus,
+} from "../../transactions/types/transaction";
 
-export interface Refund {
-  id: string;
-  transactionId: string;
-  amount: number;
-  currency: string;
-  status: RefundStatus;
-  createdAt: string;
-}
+export type Refund = RefundTransaction;
+
+export type RefundStatus = TransactionStatus;

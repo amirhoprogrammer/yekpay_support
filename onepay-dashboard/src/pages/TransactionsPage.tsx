@@ -1,61 +1,7 @@
 import { useNavigate } from "react-router-dom";
-
 import Button from "../components/ui/Button";
+import { transactions } from "../features/transactions/data/transactions";
 
-import type { Transaction } from "../features/transactions/types/transaction";
-
-const transactions: Transaction[] = [
-  {
-    id: "1001",
-    orderId: "ORD-1001",
-    customerEmail: "ali@example.com",
-    cardLastFour: "1234",
-    amount: 2500000,
-    currency: "IRR",
-    status: "success",
-    createdAt: "2026-12-07T10:30:00Z",
-  },
-  {
-    id: "1002",
-    orderId: "ORD-1002",
-    customerEmail: "mohammad@example.com",
-    cardLastFour: "5678",
-    amount: 1800000,
-    currency: "IRR",
-    status: "pending",
-    createdAt: "2026-12-07T11:00:00Z",
-  },
-  {
-    id: "1003",
-    orderId: "ORD-1003",
-    customerEmail: "sara@example.com",
-    cardLastFour: "9012",
-    amount: 4200000,
-    currency: "IRR",
-    status: "failed",
-    createdAt: "2026-12-07T12:00:00Z",
-  },
-  {
-    id: "1004",
-    orderId: "ORD-1004",
-    customerEmail: "reza@example.com",
-    cardLastFour: "3456",
-    amount: 3200000,
-    currency: "IRR",
-    status: "success",
-    createdAt: "2026-12-07T13:00:00Z",
-  },
-  {
-    id: "1005",
-    orderId: "ORD-1005",
-    customerEmail: "reza@mohamadi.com",
-    cardLastFour: "1563",
-    amount: 6400000,
-    currency: "IRR",
-    status: "success",
-    createdAt: "2025-12-07T13:00:00Z",
-  },
-];
 
 export default function TransactionsPage() {
   const navigate = useNavigate();
@@ -72,7 +18,7 @@ export default function TransactionsPage() {
           >
             <div>
               <p className="font-semibold text-slate-800">
-                {transaction.customerEmail}
+                {transaction.customer.email}
               </p>
 
               <p className="mt-1 text-sm text-slate-500">
@@ -80,14 +26,13 @@ export default function TransactionsPage() {
               </p>
 
               <p className="mt-1 text-sm text-slate-500">
-                مبلغ: {transaction.amount.toLocaleString("fa-IR")} تومان
+                مبلغ: {Number(transaction.amount).toLocaleString("fa-IR")} تومان
               </p>
 
               <p className="mt-1 text-sm text-slate-500">
-                کارت: **** **** **** {transaction.cardLastFour}
+                کارت: **** **** **** {transaction.card.last4}
               </p>
             </div>
-
             <Button
               variant="outline"
               onClick={() => navigate(`/transactions/${transaction.id}`)}
