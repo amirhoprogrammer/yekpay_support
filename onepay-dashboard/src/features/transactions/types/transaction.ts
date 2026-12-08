@@ -7,8 +7,7 @@ export type KnownTransactionStatus =
   | "pending"
   | "failed"
   | "refunded"
-  | "partially_refunded"
-  | "under_review";
+  | "partially_refunded";
 
 // Support future statuses from the API
 export type TransactionStatus = KnownTransactionStatus | (string & {});

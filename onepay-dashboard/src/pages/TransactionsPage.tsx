@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import Button from "../components/ui/Button";
-import { transactions } from "../features/transactions/data/transactions";
+import { initialPayments} from "../features/transactions/data/transactions";
 
 
 export default function TransactionsPage() {
@@ -11,7 +11,7 @@ export default function TransactionsPage() {
       <h2 className="text-2xl font-bold text-slate-800">تراکنش‌ها</h2>
 
       <div className="mt-6 space-y-4">
-        {transactions.map((transaction) => (
+        {initialPayments.slice(0, 20).map((transaction) => (
           <div
             key={transaction.id}
             className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-5"

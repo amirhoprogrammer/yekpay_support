@@ -1,3 +1,7 @@
 import { generateTransactions } from "./transactionGenerator";
 
-export const transactions = generateTransactions(3000);
+// Initial in-memory data. Later, mocks/db.ts will copy from here.
+const generated = generateTransactions(3000);
+
+export const initialPayments = generated.payments;
+export const initialRefunds = generated.refunds;
