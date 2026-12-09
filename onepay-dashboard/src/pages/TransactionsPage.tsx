@@ -1,47 +1,169 @@
 import { useNavigate } from "react-router-dom";
 import Button from "../components/ui/Button";
-import { initialPayments} from "../features/transactions/data/transactions";
-
+import StatusBadge from "../features/transactions/components/StatusBadge";
+import {
+  PAGE_SIZE,
+  useTransactionFilters,
+} from "../features/transactions/hooks/useTransactionFilters";
+import { useTransactions } from "../features/transactions/hooks/useTransactions";
+import {
+  KNOWN_STATUSES,
+  statusConfig,
+} from "../features/transactions/utils/statusConfig";
+import { cn } from "../utils/cn";
+import { getErrorMessage } from "../utils/errorMessage";
+import { formatIranTime } from "../utils/iranTime";
+import { formatMoney } from "../utils/money";
 
 export default function TransactionsPage() {
   const navigate = useNavigate();
 
+  const {
+    searchInput,
+    setSearchInput,
+    statuses,
+    toggleStatus,
+    page,
+    setPage,
+    params,
+  } = useTransactionFilters();
+
+  const { data, error, isPending, isError, isPlaceholderData, refetch } =
+    useTransactions(params);
+
+  const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;
+
   return (
     <div>
-      <h2 className="text-2xl font-bold text-slate-800">تراکنش‌ها</h2>
+      <h2 className="text-2xl font-bold text-slate-800">تراکنش‌های امروز</h2>
 
-      <div className="mt-6 space-y-4">
-        {initialPayments.slice(0, 20).map((transaction) => (
+      {/* Search */}
+      <input
+        type="search"
+        value={searchInput}
+        onChange={(event) => setSearchInput(event.target.value)}
+        placeholder="شماره سفارش، ایمیل یا ۴ رقم آخر کارت"
+        className="mt-6 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none focus:border-slate-500"
+      />
+
+      {/* Status filter */}
+      <div className="mt-3 flex flex-wrap gap-2">
+        {KNOWN_STATUSES.map((status) => {
+          const active = statuses.includes(status);
+          return (
+            <button
+              key={status}
+              type="button"
+              aria-pressed={active}
+              onClick={() => toggleStatus(status)}
+              className={cn(
+                "rounded-full border px-3 py-1 text-sm",
+                active
+                  ? "border-slate-800 bg-slate-800 text-white"
+                  : "border-slate-300 bg-white text-slate-700"
+              )}
+            >
+              {statusConfig[status].label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* States */}
+      {isPending && <p className="mt-8 text-slate-500">در حال بارگذاری…</p>}
+
+      {isError && (
+        <div className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4">
+          <p className="text-red-800">{getErrorMessage(error)}</p>
+          <Button className="mt-3" variant="outline" onClick={() => refetch()}>
+            تلاش دوباره
+          </Button>
+        </div>
+      )}
+
+      {data && data.items.length === 0 && (
+        <p className="mt-8 text-slate-500">تراکنشی پیدا نشد.</p>
+      )}
+
+      {/* List */}
+      {data && data.items.length > 0 && (
+        <>
+          <p className="mt-6 text-sm text-slate-500">
+            {data.total.toLocaleString("fa-IR")} تراکنش
+          </p>
+
           <div
-            key={transaction.id}
-            className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-5"
+            className={cn("mt-3 space-y-3", isPlaceholderData && "opacity-60")}
           >
-            <div>
-              <p className="font-semibold text-slate-800">
-                {transaction.customer.email}
-              </p>
+            {data.items.map((transaction) => (
+              <div
+                key={transaction.id}
+                className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <StatusBadge status={transaction.status} />
+                    {transaction.type === "refund" && (
+                      <span className="text-xs text-slate-500">بازگشت وجه</span>
+                    )}
+                    <span className="text-xs text-slate-400">
+                      {formatIranTime(transaction.createdAt)}
+                    </span>
+                  </div>
 
-              <p className="mt-1 text-sm text-slate-500">
-                شناسه: {transaction.id}
-              </p>
+                  <p className="mt-2 font-semibold text-slate-800" dir="ltr">
+                    {formatMoney(transaction.amount, transaction.currency)}
+                  </p>
 
-              <p className="mt-1 text-sm text-slate-500">
-                مبلغ: {Number(transaction.amount).toLocaleString("fa-IR")} تومان
-              </p>
+                  <p className="mt-1 truncate text-sm text-slate-600" dir="ltr">
+                    {transaction.customer.email}
+                  </p>
 
-              <p className="mt-1 text-sm text-slate-500">
-                کارت: **** **** **** {transaction.card.last4}
-              </p>
-            </div>
+                  <p className="mt-1 text-xs text-slate-500" dir="ltr">
+                    {transaction.orderId} · **** {transaction.card.last4}
+                  </p>
+                </div>
+
+                <Button
+                  variant="outline"
+                  // a refund opens its original payment
+                  onClick={() =>
+                    navigate(
+                      `/transactions/${transaction.parentId ?? transaction.id}`
+                    )
+                  }
+                >
+                  جزئیات
+                </Button>
+              </div>
+            ))}
+          </div>
+
+          {/* Pagination */}
+          <div className="mt-6 flex items-center justify-between">
             <Button
               variant="outline"
-              onClick={() => navigate(`/transactions/${transaction.id}`)}
+              disabled={page <= 1}
+              onClick={() => setPage(page - 1)}
             >
-              مشاهده جزئیات
+              قبلی
+            </Button>
+
+            <span className="text-sm text-slate-600">
+              صفحه {page.toLocaleString("fa-IR")} از{" "}
+              {totalPages.toLocaleString("fa-IR")}
+            </span>
+
+            <Button
+              variant="outline"
+              disabled={page >= totalPages}
+              onClick={() => setPage(page + 1)}
+            >
+              بعدی
             </Button>
           </div>
-        ))}
-      </div>
+        </>
+      )}
     </div>
   );
 }
