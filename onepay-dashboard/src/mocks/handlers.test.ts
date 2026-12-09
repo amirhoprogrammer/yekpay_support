@@ -6,6 +6,7 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from "vitest";
 
 import { setupServer } from "msw/node";
@@ -15,6 +16,7 @@ import { resetDb, getAllTransactions, getRefundsOf } from "./db";
 import { mockConfig } from "./config";
 
 import type { PaymentTransaction } from "../features/transactions/types/transaction";
+import { resetApiRateLimitForTests } from "./simulateNetwork";
 
 // Start a real MSW server for Node.js tests
 const server = setupServer(...handlers);
@@ -45,11 +47,14 @@ beforeEach(() => {
     settleMinMs: 60000,
     settleMaxMs: 60000,
   });
+
+  resetApiRateLimitForTests();
 });
 
 afterEach(() => {
   server.resetHandlers();
   Object.assign(mockConfig.refund, originalRefundConfig);
+  resetApiRateLimitForTests();
 });
 
 // Find a payment that can receive a refund
@@ -283,5 +288,41 @@ describe("POST /api/v1/transactions/:id/refunds", () => {
     expect(retry.headers.get("Idempotency-Replayed")).toBe("true");
 
     expect(getRefundsOf(payment.id)).toHaveLength(1);
+  });
+  it("returns 429 when POST requests exceed the rate limit", async () => {
+    const payment = findRefundablePayment();
+
+    // Freeze time to make the rate-limit test deterministic
+    const nowSpy = vi.spyOn(Date, "now").mockReturnValue(1000);
+
+    try {
+      const body = JSON.stringify({
+        amount: "1",
+        reason: "Rate limit test",
+      });
+
+      // First five requests should succeed
+      for (let i = 0; i < 5; i++) {
+        const response = await sendRefund(payment.id, body, `rate-limit-${i}`);
+
+        expect(response.status).toBe(201);
+      }
+
+      // The sixth request should be blocked
+      const blocked = await sendRefund(payment.id, body, "rate-limit-6");
+
+      expect(blocked.status).toBe(429);
+
+      expect(blocked.headers.get("Retry-After")).toBeTruthy();
+
+      expect(await blocked.json()).toMatchObject({
+        code: "RATE_LIMITED",
+      });
+
+      // No sixth refund should be created
+      expect(getRefundsOf(payment.id)).toHaveLength(5);
+    } finally {
+      nowSpy.mockRestore();
+    }
   });
 });

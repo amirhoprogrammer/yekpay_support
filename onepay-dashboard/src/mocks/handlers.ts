@@ -1,6 +1,6 @@
 import { http, HttpResponse } from "msw/http";
 import { getAllTransactions, getRefundsOf, getTransactionById } from "./db";
-import { simulateNetwork } from "./simulateNetwork";
+import { checkApiRateLimit, simulateNetwork } from "./simulateNetwork";
 import {
   InvalidQueryError,
   queryTransactions,
@@ -70,6 +70,12 @@ export const handlers = [
 
   // Create Refund
   http.post(`${API}/transactions/:id/refunds`, async ({ request, params }) => {
+    // Check shared API rate limit before processing the request
+    const rateLimitFailure = checkApiRateLimit();
+
+    if (rateLimitFailure) {
+      return rateLimitFailure;
+    }
     // 1. Read Idempotency-Key
     const key = request.headers.get("Idempotency-Key");
 

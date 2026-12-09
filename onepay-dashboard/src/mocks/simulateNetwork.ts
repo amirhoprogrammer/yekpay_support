@@ -13,27 +13,46 @@ function randomBetween(min: number, max: number): number {
 }
 
 /**
- * Behaves like a real, imperfect server.
- * Returns an error response when the request must fail, otherwise undefined
- * (after waiting a random time).
+ * Shared API rate limit check.
+ * Used by both GET and POST handlers.
  */
-export async function simulateNetwork(): Promise<Response | undefined> {
-  // 1) Too many requests: answer immediately, like a real rate limiter
+export function checkApiRateLimit(): Response | undefined {
   const rate = checkRateLimit();
+
   if (!rate.allowed) {
     return HttpResponse.json(
       { code: "RATE_LIMITED" },
       {
         status: 429,
-        headers: { "Retry-After": String(rate.retryAfterSeconds) },
+        headers: {
+          "Retry-After": String(rate.retryAfterSeconds),
+        },
       }
     );
   }
 
-  // 2) Slow server
+  return undefined;
+}
+
+/**
+ * Test helper: clears the shared rate limiter state.
+ */
+export function resetApiRateLimitForTests(): void {
+  checkRateLimit.reset();
+}
+
+/**
+ * Simulates network delay and internal server errors.
+ */
+export async function simulateNetwork(): Promise<Response | undefined> {
+  const rateLimitFailure = checkApiRateLimit();
+
+  if (rateLimitFailure) {
+    return rateLimitFailure;
+  }
+
   await delay(randomBetween(mockConfig.minDelayMs, mockConfig.maxDelayMs));
 
-  // 3) Random internal error
   if (Math.random() < mockConfig.errorRate) {
     return HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 });
   }

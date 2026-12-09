@@ -31,4 +31,15 @@ describe("createRateLimiter", () => {
 
     expect(check(1000).allowed).toBe(true);
   });
+
+  it("resets the rate limiter state", () => {
+    const check = createRateLimiter(1, 1000);
+
+    expect(check(1000).allowed).toBe(true);
+    expect(check(1001).allowed).toBe(false);
+
+    check.reset();
+
+    expect(check(1001).allowed).toBe(true);
+  });
 });
