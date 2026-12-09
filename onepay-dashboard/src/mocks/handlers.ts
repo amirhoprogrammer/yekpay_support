@@ -5,6 +5,7 @@ import {
   InvalidQueryError,
   queryTransactions,
 } from "../utils/queryTransactions";
+import { handleRefundRequest } from "./refundLogic";
 
 // "*" lets the same handlers work in the browser and in tests
 const API = "*/api/v1";
@@ -65,5 +66,48 @@ export const handlers = [
     }
 
     return HttpResponse.json(transaction);
+  }),
+
+  // Create Refund
+  http.post(`${API}/transactions/:id/refunds`, async ({ request, params }) => {
+    // 1. Read Idempotency-Key
+    const key = request.headers.get("Idempotency-Key");
+
+    if (!key || !key.trim()) {
+      return HttpResponse.json(
+        { code: "MISSING_IDEMPOTENCY_KEY" },
+        { status: 400 }
+      );
+    }
+
+    // 2. Parse request body
+    let body: unknown;
+
+    try {
+      body = await request.json();
+    } catch {
+      return HttpResponse.json({ code: "INVALID_JSON" }, { status: 400 });
+    }
+
+    // 3. Validate body structure
+    if (typeof body !== "object" || body === null || Array.isArray(body)) {
+      return HttpResponse.json({ code: "INVALID_BODY" }, { status: 400 });
+    }
+
+    const payload = body as Record<string, unknown>;
+
+    // 4. Execute refund business logic
+    const result = await handleRefundRequest({
+      paymentId: String(params.id),
+      key,
+      amount: payload.amount,
+      reason: payload.reason,
+    });
+
+    // 5. Convert MockResponse to HTTP Response
+    return HttpResponse.json(result.body, {
+      status: result.status,
+      headers: result.replayed ? { "Idempotency-Replayed": "true" } : undefined,
+    });
   }),
 ];

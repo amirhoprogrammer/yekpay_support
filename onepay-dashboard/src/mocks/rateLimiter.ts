@@ -1,20 +1,21 @@
 export interface RateLimitResult {
   allowed: boolean;
-  retryAfterSeconds: number; // 0 when allowed
+  retryAfterSeconds: number;
 }
 
 /**
- * Sliding window limiter: at most `maxRequests` calls in the last `windowMs`.
- * `now` is a parameter so it can be tested without real time.
+ * Sliding window limiter:
+ * At most maxRequests calls in the last windowMs.
  */
 export function createRateLimiter(maxRequests: number, windowMs: number) {
   let timestamps: number[] = [];
 
-  return function check(now: number = Date.now()): RateLimitResult {
+  const check = (now: number = Date.now()): RateLimitResult => {
     timestamps = timestamps.filter((time) => now - time < windowMs);
 
     if (timestamps.length >= maxRequests) {
       const waitMs = timestamps[0] + windowMs - now;
+
       return {
         allowed: false,
         retryAfterSeconds: Math.max(1, Math.ceil(waitMs / 1000)),
@@ -22,6 +23,16 @@ export function createRateLimiter(maxRequests: number, windowMs: number) {
     }
 
     timestamps.push(now);
-    return { allowed: true, retryAfterSeconds: 0 };
+
+    return {
+      allowed: true,
+      retryAfterSeconds: 0,
+    };
   };
+
+  return Object.assign(check, {
+    reset(): void {
+      timestamps = [];
+    },
+  });
 }
