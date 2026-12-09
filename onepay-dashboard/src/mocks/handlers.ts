@@ -1,5 +1,69 @@
 import { http, HttpResponse } from "msw/http";
+import { getAllTransactions, getRefundsOf, getTransactionById } from "./db";
+import { simulateNetwork } from "./simulateNetwork";
+import {
+  InvalidQueryError,
+  queryTransactions,
+} from "../utils/queryTransactions";
+
+// "*" lets the same handlers work in the browser and in tests
+const API = "*/api/v1";
+
+// "3" -> 3, missing -> undefined, "abc" -> NaN (the query function ignores it)
+function toNumber(value: string | null): number | undefined {
+  return value === null ? undefined : Number(value);
+}
 
 export const handlers = [
-  http.get("/api/v1/ping", () => HttpResponse.json({ ok: true })),
+  // Health check: always works, no simulated problems
+  http.get(`${API}/ping`, () => HttpResponse.json({ ok: true })),
+
+  // Transactions list
+  http.get(`${API}/transactions`, async ({ request }) => {
+    const failure = await simulateNetwork();
+    if (failure) return failure;
+
+    const params = new URL(request.url).searchParams;
+
+    try {
+      const result = queryTransactions(getAllTransactions(), {
+        from: params.get("from") ?? undefined,
+        to: params.get("to") ?? undefined,
+        status: params.get("status") ?? undefined,
+        q: params.get("q") ?? undefined,
+        page: toNumber(params.get("page")),
+        size: toNumber(params.get("size")),
+      });
+
+      return HttpResponse.json(result);
+    } catch (error) {
+      if (error instanceof InvalidQueryError) {
+        return HttpResponse.json(
+          { code: "INVALID_QUERY", message: error.message },
+          { status: 400 }
+        );
+      }
+      throw error;
+    }
+  }),
+
+  // Transaction details (a payment also returns its refunds)
+  http.get(`${API}/transactions/:id`, async ({ params }) => {
+    const failure = await simulateNetwork();
+    if (failure) return failure;
+
+    const transaction = getTransactionById(String(params.id));
+    if (!transaction) {
+      return HttpResponse.json({ code: "NOT_FOUND" }, { status: 404 });
+    }
+
+    if (transaction.type === "payment") {
+      return HttpResponse.json({
+        ...transaction,
+        refunds: getRefundsOf(transaction.id),
+      });
+    }
+
+    return HttpResponse.json(transaction);
+  }),
 ];
