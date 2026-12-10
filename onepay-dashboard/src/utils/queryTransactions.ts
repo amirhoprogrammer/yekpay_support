@@ -1,14 +1,14 @@
 import type { Transaction } from "../features/transactions/types/transaction";
-
+import type { TransactionTotalsByCurrency } from "../features/transactions/types/api";
 
 export const DEFAULT_PAGE_SIZE = 50;
 export const MAX_PAGE_SIZE = 100;
 
 // Raw values, exactly as they come from the URL
 export interface TransactionQuery {
-  from?: string; // ISO 8601, inclusive
-  to?: string; // ISO 8601, exclusive
-  status?: string; // comma separated, empty = all
+  from?: string;
+  to?: string;
+  status?: string;
   q?: string;
   page?: number;
   size?: number;
@@ -19,6 +19,7 @@ export interface TransactionPage {
   page: number;
   size: number;
   total: number;
+  totalsByCurrency: TransactionTotalsByCurrency;
 }
 
 // The handler turns this error into an HTTP 400
@@ -31,9 +32,11 @@ function parseDate(
   if (!value) return undefined;
 
   const time = Date.parse(value);
+
   if (Number.isNaN(time)) {
     throw new InvalidQueryError(`Invalid "${name}" date: ${value}`);
   }
+
   return time;
 }
 
@@ -53,15 +56,61 @@ function toPositiveInt(value: number | undefined, fallback: number): number {
 
 function matchesSearch(transaction: Transaction, search: string): boolean {
   return (
-    transaction.card.last4 === search || // exact: the user types all 4 digits
+    transaction.card.last4 === search ||
     transaction.orderId.toLowerCase().includes(search) ||
     transaction.customer.email.toLowerCase().includes(search)
   );
 }
 
 /**
+ * Calculates payment and refund totals separately,
+ * grouped by currency.
+ *
+ * Uses BigInt to prevent floating-point precision errors.
+ */
+function calculateTotalsByCurrency(
+  transactions: readonly Transaction[]
+): TransactionTotalsByCurrency {
+  const totals = new Map<
+    string,
+    {
+      payments: bigint;
+      refunds: bigint;
+    }
+  >();
+
+  for (const transaction of transactions) {
+    const current = totals.get(transaction.currency) ?? {
+      payments: 0n,
+      refunds: 0n,
+    };
+
+    if (transaction.type === "payment") {
+      current.payments += BigInt(transaction.amount);
+    } else {
+      current.refunds += BigInt(transaction.amount);
+    }
+
+    totals.set(transaction.currency, current);
+  }
+
+  const result: TransactionTotalsByCurrency = {};
+
+  for (const [currency, amounts] of totals) {
+    result[currency] = {
+      payments: amounts.payments.toString(),
+      refunds: amounts.refunds.toString(),
+    };
+  }
+
+  return result;
+}
+
+/**
  * Pure function: no HTTP, no MSW, no database.
- * `transactions` must already be sorted newest first; the order is kept.
+ *
+ * transactions must already be sorted newest first.
+ * Totals are calculated after filtering but before pagination.
  */
 export function queryTransactions(
   transactions: readonly Transaction[],
@@ -73,6 +122,7 @@ export function queryTransactions(
   const search = query.q?.trim().toLowerCase() || undefined;
 
   const page = toPositiveInt(query.page, 1);
+
   const size = Math.min(
     toPositiveInt(query.size, DEFAULT_PAGE_SIZE),
     MAX_PAGE_SIZE
@@ -81,13 +131,16 @@ export function queryTransactions(
   const filtered = transactions.filter((transaction) => {
     const createdAt = Date.parse(transaction.createdAt);
 
-    if (from !== undefined && createdAt < from) return false; // from is included
-    if (to !== undefined && createdAt >= to) return false; // to is NOT included
+    if (from !== undefined && createdAt < from) return false;
+    if (to !== undefined && createdAt >= to) return false;
     if (statuses && !statuses.has(transaction.status)) return false;
     if (search && !matchesSearch(transaction, search)) return false;
 
     return true;
   });
+
+  // Calculate totals BEFORE pagination.
+  const totalsByCurrency = calculateTotalsByCurrency(filtered);
 
   const start = (page - 1) * size;
 
@@ -96,5 +149,6 @@ export function queryTransactions(
     page,
     size,
     total: filtered.length,
+    totalsByCurrency,
   };
 }

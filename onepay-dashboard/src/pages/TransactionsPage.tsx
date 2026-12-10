@@ -46,9 +46,7 @@ export default function TransactionsPage() {
 
   return (
     <div>
-      <h2 className="text-2xl font-bold text-slate-800">
-        تراکنش‌های امروز
-      </h2>
+      <h2 className="text-2xl font-bold text-slate-800">تراکنش‌های امروز</h2>
 
       {/* Search */}
       <input
@@ -94,15 +92,9 @@ export default function TransactionsPage() {
       {/* Error */}
       {isError && (
         <div className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4">
-          <p className="text-red-800">
-            {getErrorMessage(error)}
-          </p>
+          <p className="text-red-800">{getErrorMessage(error)}</p>
 
-          <Button
-            className="mt-3"
-            variant="outline"
-            onClick={() => refetch()}
-          >
+          <Button className="mt-3" variant="outline" onClick={() => refetch()}>
             تلاش دوباره
           </Button>
         </div>
@@ -115,11 +107,68 @@ export default function TransactionsPage() {
             {data.total.toLocaleString("fa-IR")} تراکنش
           </p>
 
+          {/* Aggregated totals */}
+          <section
+            className={cn(
+              "mt-4 rounded-xl border border-slate-200 bg-white p-4",
+              isPlaceholderData && "opacity-60"
+            )}
+            aria-busy={isPlaceholderData}
+          >
+            <div>
+              <h3 className="font-semibold text-slate-800">
+                جمع مبالغ تراکنش‌ها
+              </h3>
+
+              <p className="mt-1 text-xs text-slate-500">
+                مجموع تمام نتایج فیلترشده، به تفکیک ارز
+              </p>
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {Object.entries(data.totalsByCurrency)
+                .sort(([a], [b]) => a.localeCompare(b))
+                .map(([currency, totals]) => (
+                  <div
+                    key={currency}
+                    className="rounded-lg border border-slate-200 p-3"
+                  >
+                    <h4 className="font-bold text-slate-800">{currency}</h4>
+
+                    <div className="mt-3 space-y-3">
+                      <div>
+                        <p className="text-xs text-slate-500">
+                          مجموع پرداخت‌ها
+                        </p>
+
+                        <p
+                          className="mt-1 font-semibold text-slate-800"
+                          dir="ltr"
+                        >
+                          {formatMoney(totals.payments, currency)}
+                        </p>
+                      </div>
+
+                      <div>
+                        <p className="text-xs text-slate-500">
+                          مجموع بازگشت وجه
+                        </p>
+
+                        <p
+                          className="mt-1 font-semibold text-slate-800"
+                          dir="ltr"
+                        >
+                          {formatMoney(totals.refunds, currency)}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+            </div>
+          </section>
           {/* Transaction list */}
           {data.items.length === 0 ? (
-            <p className="mt-8 text-slate-500">
-              تراکنشی پیدا نشد.
-            </p>
+            <p className="mt-8 text-slate-500">تراکنشی پیدا نشد.</p>
           ) : (
             <div
               aria-busy={isPlaceholderData}
@@ -148,14 +197,8 @@ export default function TransactionsPage() {
                       </span>
                     </div>
 
-                    <p
-                      className="mt-2 font-semibold text-slate-800"
-                      dir="ltr"
-                    >
-                      {formatMoney(
-                        transaction.amount,
-                        transaction.currency
-                      )}
+                    <p className="mt-2 font-semibold text-slate-800" dir="ltr">
+                      {formatMoney(transaction.amount, transaction.currency)}
                     </p>
 
                     <p
@@ -165,10 +208,7 @@ export default function TransactionsPage() {
                       {transaction.customer.email}
                     </p>
 
-                    <p
-                      className="mt-1 text-xs text-slate-500"
-                      dir="ltr"
-                    >
+                    <p className="mt-1 text-xs text-slate-500" dir="ltr">
                       {transaction.orderId} · **** {transaction.card.last4}
                     </p>
                   </div>
@@ -177,7 +217,9 @@ export default function TransactionsPage() {
                     variant="outline"
                     onClick={() =>
                       navigate(
-                        `/transactions/${transaction.parentId ?? transaction.id}`
+                        `/transactions/${
+                          transaction.parentId ?? transaction.id
+                        }`
                       )
                     }
                   >

@@ -1,14 +1,26 @@
 import type { Transaction } from "./transaction";
 
-// Query parameters of GET /transactions (what the UI sends)
+// Query parameters of GET /transactions
 export interface TransactionListParams {
-  from?: string; // ISO 8601, included
-  to?: string; // ISO 8601, NOT included
-  status?: string[]; // empty or missing = all statuses
+  from?: string;
+  to?: string;
+  status?: string[];
   q?: string;
-  page?: number; // starts from 1
-  size?: number; // max 100
+  page?: number;
+  size?: number;
 }
+
+// Aggregated transaction amounts per currency.
+// Amounts are strings in minor currency units.
+export interface CurrencyTransactionTotals {
+  payments: string;
+  refunds: string;
+}
+
+export type TransactionTotalsByCurrency = Record<
+  string,
+  CurrencyTransactionTotals
+>;
 
 // Response of GET /transactions
 export interface TransactionListResponse {
@@ -16,4 +28,8 @@ export interface TransactionListResponse {
   page: number;
   size: number;
   total: number;
+
+  // Totals are calculated before pagination,
+  // using all records matching the active filters.
+  totalsByCurrency: TransactionTotalsByCurrency;
 }

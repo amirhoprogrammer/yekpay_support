@@ -161,3 +161,86 @@ describe("queryTransactions: pagination", () => {
     ]);
   });
 });
+describe("queryTransactions: totals by currency", () => {
+  const all = [
+    makeTx({
+      id: "payment-eur-1",
+      type: "payment",
+      parentId: null,
+      amount: "1200",
+      currency: "EUR",
+    }),
+
+    makeTx({
+      id: "refund-eur-1",
+      type: "refund",
+      parentId: "payment-eur-1",
+      amount: "200",
+      currency: "EUR",
+    }),
+
+    makeTx({
+      id: "payment-eur-2",
+      type: "payment",
+      parentId: null,
+      amount: "800",
+      currency: "EUR",
+    }),
+
+    makeTx({
+      id: "payment-usd-1",
+      type: "payment",
+      parentId: null,
+      amount: "300",
+      currency: "USD",
+    }),
+  ];
+
+  it("calculates totals across all pages and separates currencies and transaction types", () => {
+    const result = queryTransactions(all, {
+      page: 2,
+      size: 1,
+    });
+
+    expect(result.items).toHaveLength(1);
+    expect(result.total).toBe(4);
+
+    expect(result.totalsByCurrency).toEqual({
+      EUR: {
+        payments: "2000",
+        refunds: "200",
+      },
+      USD: {
+        payments: "300",
+        refunds: "0",
+      },
+    });
+  });
+
+  it("applies status filters to aggregated totals", () => {
+    const transactions = [
+      ...all,
+      makeTx({
+        id: "pending-payment",
+        type: "payment",
+        parentId: null,
+        status: "pending",
+        amount: "500",
+        currency: "EUR",
+      }),
+    ];
+
+    const result = queryTransactions(transactions, {
+      status: "pending",
+    });
+
+    expect(result.total).toBe(1);
+
+    expect(result.totalsByCurrency).toEqual({
+      EUR: {
+        payments: "500",
+        refunds: "0",
+      },
+    });
+  });
+});
