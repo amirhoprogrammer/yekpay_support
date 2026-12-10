@@ -5,7 +5,7 @@ export const mockConfig = {
   // General network settings
   errorRate: 0.05,
   minDelayMs: 300,
-  maxDelayMs: 2000,
+  maxDelayMs: 10000,
 
   // API rate limiting
   rateLimit: {
@@ -27,7 +27,7 @@ export const mockConfig = {
     maxDelayMs: 10000,
 
     // Simulated gateway timeout
-    gatewayTimeoutMs: 9000,
+    gatewayTimeoutMs: 8000,
 
     // Delay for validation errors and repeated requests
     quickDelayMs: 0,

@@ -67,7 +67,11 @@ export function getTransactionById(id: string): Transaction | undefined {
 }
 
 export function getRefundsOf(paymentId: string): readonly RefundTransaction[] {
-  return refundsByParent.get(paymentId) ?? [];
+  const refunds = refundsByParent.get(paymentId) ?? [];
+
+  // Return a new array sorted by newest first.
+  // Never mutate the internal database array.
+  return [...refunds].sort(byNewest);
 }
 
 // New transactions are created "now", so they go to the top of the list
