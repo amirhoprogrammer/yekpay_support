@@ -12,10 +12,10 @@ import {
 import { setupServer } from "msw/node";
 
 import { handlers } from "./handlers";
-import { resetDb, getAllTransactions, getRefundsOf } from "./db";
+import { resetDb, getAllTransactions, getRefundsOf, addTransaction } from "./db";
 import { mockConfig } from "./config";
 
-import type { PaymentTransaction } from "../features/transactions/types/transaction";
+import type { PaymentTransaction, RefundTransaction, Transaction } from "../features/transactions/types/transaction";
 import { resetApiRateLimitForTests } from "./simulateNetwork";
 
 // Start a real MSW server for Node.js tests
@@ -111,6 +111,33 @@ async function sendRefund(
       body,
     }
   );
+}
+
+// Create a refund for testing database ordering and GET details.
+function makeTestRefund(
+  payment: PaymentTransaction,
+  id: string,
+  createdAt: string
+): RefundTransaction {
+  return {
+    id,
+    type: "refund",
+    parentId: payment.id,
+    status: "succeeded",
+    amount: "100",
+    fee: "0",
+    currency: payment.currency,
+    createdAt,
+    orderId: payment.orderId,
+    customer: payment.customer,
+    card: payment.card,
+    description: id,
+  };
+}
+
+// Send an HTTP GET request through MSW.
+function sendGet(path: string): Promise<Response> {
+  return fetch(`http://localhost/api/v1${path}`);
 }
 
 describe("POST /api/v1/transactions/:id/refunds", () => {
@@ -338,5 +365,190 @@ describe("POST /api/v1/transactions/:id/refunds", () => {
     } finally {
       nowSpy.mockRestore();
     }
+  });
+  it("returns 500 without creating a refund", async () => {
+    const payment = findRefundablePayment();
+
+    const body = JSON.stringify({
+      amount: "100",
+      reason: "Server error test",
+    });
+
+    // Force the simulated error.
+    mockConfig.errorRate = 1;
+
+    const response = await sendRefund(payment.id, body, "server-error-key");
+
+    expect(response.status).toBe(500);
+
+    expect(await response.json()).toMatchObject({
+      code: "INTERNAL_ERROR",
+    });
+
+    // No refund should be registered after the server error.
+    expect(getRefundsOf(payment.id)).toHaveLength(0);
+
+    // The same request should succeed after the error is disabled.
+    mockConfig.errorRate = 0;
+
+    const retry = await sendRefund(payment.id, body, "server-error-key");
+
+    expect(retry.status).toBe(201);
+    expect(getRefundsOf(payment.id)).toHaveLength(1);
+  });
+  it("handles 504 when refund was not registered and allows retry", async () => {
+    mockConfig.refund.minDelayMs = 20;
+    mockConfig.refund.maxDelayMs = 20;
+    mockConfig.refund.gatewayTimeoutMs = 5;
+    mockConfig.refund.timeoutRegisteredChance = 0;
+
+    const payment = findRefundablePayment();
+
+    const body = JSON.stringify({
+      amount: "100",
+      reason: "Unregistered timeout test",
+    });
+
+    const first = await sendRefund(
+      payment.id,
+      body,
+      "unregistered-timeout-key"
+    );
+
+    expect(first.status).toBe(504);
+    expect(getRefundsOf(payment.id)).toHaveLength(0);
+
+    // Simulate a recovered gateway for the retry.
+    mockConfig.refund.minDelayMs = 0;
+    mockConfig.refund.maxDelayMs = 0;
+
+    const retry = await sendRefund(
+      payment.id,
+      body,
+      "unregistered-timeout-key"
+    );
+
+    expect(retry.status).toBe(201);
+    expect(getRefundsOf(payment.id)).toHaveLength(1);
+  });
+});
+describe("GET /api/v1/transactions", () => {
+  it("returns paginated transactions and totals across all results", async () => {
+    const response = await sendGet("/transactions?page=1&size=1");
+
+    const data = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(data.items).toHaveLength(1);
+    expect(data.page).toBe(1);
+    expect(data.size).toBe(1);
+
+    // Total must be calculated before pagination.
+    expect(data.total).toBeGreaterThan(1);
+
+    expect(data.totalsByCurrency).toBeDefined();
+
+    for (const totals of Object.values(data.totalsByCurrency) as Array<{
+      payments: string;
+      refunds: string;
+    }>) {
+      expect(typeof totals.payments).toBe("string");
+      expect(typeof totals.refunds).toBe("string");
+    }
+  });
+
+  it("returns only refunds when type=refund is provided", async () => {
+    const response = await sendGet("/transactions?type=refund&page=1&size=10");
+
+    const data = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(data.total).toBeGreaterThan(0);
+
+    expect(
+      data.items.every((item: Transaction) => item.type === "refund")
+    ).toBe(true);
+
+    for (const totals of Object.values(data.totalsByCurrency) as Array<{
+      payments: string;
+      refunds: string;
+    }>) {
+      expect(totals.payments).toBe("0");
+    }
+  });
+  it("returns 429 when GET requests exceed the rate limit", async () => {
+    const nowSpy = vi.spyOn(Date, "now").mockReturnValue(1000);
+
+    try {
+      for (let i = 0; i < 5; i++) {
+        const response = await sendGet("/transactions?page=1&size=1");
+
+        expect(response.status).toBe(200);
+      }
+
+      const blocked = await sendGet("/transactions?page=1&size=1");
+
+      expect(blocked.status).toBe(429);
+      expect(blocked.headers.get("Retry-After")).toBeTruthy();
+
+      expect(await blocked.json()).toMatchObject({
+        code: "RATE_LIMITED",
+      });
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+});
+describe("GET /api/v1/transactions/:id", () => {
+  it("returns payment details with refunds sorted newest first", async () => {
+    const payment = findRefundablePayment();
+
+    addTransaction(
+      makeTestRefund(payment, "refund-older", "2026-12-10T09:00:00.000Z")
+    );
+
+    addTransaction(
+      makeTestRefund(payment, "refund-newer", "2026-12-10T11:00:00.000Z")
+    );
+
+    const response = await sendGet(`/transactions/${payment.id}`);
+    const data = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(data.type).toBe("payment");
+
+    expect(data.refunds.map((refund: RefundTransaction) => refund.id)).toEqual([
+      "refund-newer",
+      "refund-older",
+    ]);
+  });
+
+  it("returns a standalone refund when its ID is requested", async () => {
+    const payment = findRefundablePayment();
+
+    const refund = makeTestRefund(
+      payment,
+      "refund-standalone",
+      "2026-12-10T12:00:00.000Z"
+    );
+
+    addTransaction(refund);
+
+    const response = await sendGet(`/transactions/${refund.id}`);
+    const data = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(data.type).toBe("refund");
+    expect(data.id).toBe(refund.id);
+  });
+
+  it("returns 404 for an unknown transaction", async () => {
+    const response = await sendGet("/transactions/unknown-transaction");
+
+    expect(response.status).toBe(404);
+
+    expect(await response.json()).toMatchObject({
+      code: "NOT_FOUND",
+    });
   });
 });
