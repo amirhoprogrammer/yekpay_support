@@ -3,10 +3,28 @@ import { delay } from "msw/utils/delay";
 import { mockConfig } from "./config";
 import { createRateLimiter } from "./rateLimiter";
 
-const checkRateLimit = createRateLimiter(
-  mockConfig.rateLimit.maxRequests,
-  mockConfig.rateLimit.windowMs
+let activeConfig = {
+  maxRequests: mockConfig.rateLimit.maxRequests,
+  windowMs: mockConfig.rateLimit.windowMs,
+};
+
+let checkRateLimit = createRateLimiter(
+  activeConfig.maxRequests,
+  activeConfig.windowMs
 );
+
+function syncRateLimiterConfig(): void {
+  const { maxRequests, windowMs } = mockConfig.rateLimit;
+
+  if (
+    maxRequests !== activeConfig.maxRequests ||
+    windowMs !== activeConfig.windowMs
+  ) {
+    activeConfig = { maxRequests, windowMs };
+
+    checkRateLimit = createRateLimiter(maxRequests, windowMs);
+  }
+}
 
 function randomBetween(min: number, max: number): number {
   return Math.floor(Math.random() * (max - min + 1)) + min;
@@ -17,6 +35,8 @@ function randomBetween(min: number, max: number): number {
  * Used by both GET and POST handlers.
  */
 export function checkApiRateLimit(): Response | undefined {
+  syncRateLimiterConfig();
+
   const rate = checkRateLimit();
 
   if (!rate.allowed) {
@@ -38,6 +58,7 @@ export function checkApiRateLimit(): Response | undefined {
  * Test helper: clears the shared rate limiter state.
  */
 export function resetApiRateLimitForTests(): void {
+  syncRateLimiterConfig();
   checkRateLimit.reset();
 }
 
