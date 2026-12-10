@@ -244,3 +244,30 @@ describe("queryTransactions: totals by currency", () => {
     });
   });
 });
+describe("queryTransactions: transaction type", () => {
+  it("returns only refunds when type is refund", () => {
+    const payment = makeTx({
+      id: "payment-1",
+      type: "payment",
+      parentId: null,
+    });
+
+    const refund = makeTx({
+      id: "refund-1",
+      type: "refund",
+      parentId: "payment-1",
+    });
+
+    const result = queryTransactions([payment, refund], { type: "refund" });
+
+    expect(ids(result.items)).toEqual(["refund-1"]);
+    expect(result.total).toBe(1);
+
+    expect(result.totalsByCurrency).toMatchObject({
+      EUR: {
+        payments: "0",
+        refunds: "1000",
+      },
+    });
+  });
+});

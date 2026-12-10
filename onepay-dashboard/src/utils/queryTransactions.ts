@@ -12,6 +12,7 @@ export interface TransactionQuery {
   q?: string;
   page?: number;
   size?: number;
+  type?: "payment" | "refund";
 }
 
 export interface TransactionPage {
@@ -133,12 +134,16 @@ export function queryTransactions(
 
     if (from !== undefined && createdAt < from) return false;
     if (to !== undefined && createdAt >= to) return false;
+
+    if (query.type && transaction.type !== query.type) {
+      return false;
+    }
+
     if (statuses && !statuses.has(transaction.status)) return false;
     if (search && !matchesSearch(transaction, search)) return false;
 
     return true;
   });
-
   // Calculate totals BEFORE pagination.
   const totalsByCurrency = calculateTotalsByCurrency(filtered);
 

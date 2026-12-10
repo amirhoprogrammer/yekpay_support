@@ -8,6 +8,7 @@ export interface TransactionListParams {
   q?: string;
   page?: number;
   size?: number;
+  type?: "payment" | "refund";
 }
 
 // Aggregated transaction amounts per currency.

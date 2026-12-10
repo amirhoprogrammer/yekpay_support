@@ -34,6 +34,7 @@ export const handlers = [
         q: params.get("q") ?? undefined,
         page: toNumber(params.get("page")),
         size: toNumber(params.get("size")),
+        type: params.get("type") as "payment" | "refund" | undefined,
       });
 
       return HttpResponse.json(result);
