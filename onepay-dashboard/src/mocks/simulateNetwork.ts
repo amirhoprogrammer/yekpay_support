@@ -63,6 +63,21 @@ export function resetApiRateLimitForTests(): void {
 }
 
 /**
+ * Simulates a random internal server error.
+ * Does not apply rate limiting or network delay.
+ */
+export function simulateInternalServerError(): Response | undefined {
+  if (Math.random() < mockConfig.errorRate) {
+    return HttpResponse.json(
+      { code: "INTERNAL_ERROR" },
+      { status: 500 }
+    );
+  }
+
+  return undefined;
+}
+
+/**
  * Simulates network delay and internal server errors.
  */
 export async function simulateNetwork(): Promise<Response | undefined> {
@@ -74,9 +89,5 @@ export async function simulateNetwork(): Promise<Response | undefined> {
 
   await delay(randomBetween(mockConfig.minDelayMs, mockConfig.maxDelayMs));
 
-  if (Math.random() < mockConfig.errorRate) {
-    return HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 });
-  }
-
-  return undefined;
+  return simulateInternalServerError();
 }

@@ -1,6 +1,6 @@
 import { http, HttpResponse } from "msw/http";
-import { getAllTransactions, getRefundsOf, getTransactionById } from "./db";
-import { checkApiRateLimit, simulateNetwork } from "./simulateNetwork";
+import { getAllTransactions, getIdempotentResponse, getRefundsOf, getTransactionById } from "./db";
+import { checkApiRateLimit, simulateInternalServerError, simulateNetwork } from "./simulateNetwork";
 import {
   InvalidQueryError,
   queryTransactions,
@@ -103,6 +103,16 @@ export const handlers = [
 
     const payload = body as Record<string, unknown>;
 
+    // Preserve idempotency for previously registered requests.
+    // Existing keys must replay the original response or return 409.
+    if (!getIdempotentResponse(key)) {
+      const serverError = simulateInternalServerError();
+
+      if (serverError) {
+        return serverError;
+      }
+    }
+    
     // 4. Execute refund business logic
     const result = await handleRefundRequest({
       paymentId: String(params.id),

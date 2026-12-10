@@ -69,8 +69,8 @@ export function getTransactionById(id: string): Transaction | undefined {
 export function getRefundsOf(paymentId: string): readonly RefundTransaction[] {
   const refunds = refundsByParent.get(paymentId) ?? [];
 
-  // Return a new array sorted by newest first.
-  // Never mutate the internal database array.
+  // Create a copy and sort newest first.
+  // The internal database array remains unchanged.
   return [...refunds].sort(byNewest);
 }
 
