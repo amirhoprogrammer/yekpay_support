@@ -3,7 +3,7 @@ import type {
   TransactionListParams,
   TransactionListResponse,
 } from "../features/transactions/types/api";
-import type { TransactionDetails } from "../features/transactions/types/transaction";
+import type { TransactionDetailsResponse } from "../features/transactions/types/transaction";
 
 export async function getTransactions(
   params: TransactionListParams = {},
@@ -27,8 +27,8 @@ export async function getTransactions(
 export async function getTransaction(
   id: string,
   signal?: AbortSignal
-): Promise<TransactionDetails> {
-  const response = await api.get<TransactionDetails>(
+): Promise<TransactionDetailsResponse> {
+  const response = await api.get<TransactionDetailsResponse>(
     `/transactions/${encodeURIComponent(id)}`,
     { signal }
   );

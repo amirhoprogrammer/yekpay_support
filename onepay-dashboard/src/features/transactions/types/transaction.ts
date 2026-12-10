@@ -57,3 +57,9 @@ export type Transaction = PaymentTransaction | RefundTransaction;
 export type TransactionDetails = PaymentTransaction & {
   refunds: RefundTransaction[];
 };
+
+// The endpoint can return either a payment with its refunds
+// or a standalone refund transaction.
+export type TransactionDetailsResponse =
+  | TransactionDetails
+  | RefundTransaction;
