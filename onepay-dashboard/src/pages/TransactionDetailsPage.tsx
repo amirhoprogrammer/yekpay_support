@@ -14,6 +14,7 @@ import { getErrorMessage } from "../utils/errorMessage";
 import { formatIranTime } from "../utils/iranTime";
 import { formatMoney } from "../utils/money";
 import { useTransaction } from "../features/transactions/hooks/useTransaction";
+import RefundForm from "../features/refunds/components/RefundForm";
 
 export default function TransactionDetailsPage() {
   const { id } = useParams();
@@ -276,22 +277,14 @@ export default function TransactionDetailsPage() {
         )}
       </section>
 
-      {/* Refund eligibility */}
+      {/* Refund form */}
       <section className="mt-5 rounded-xl border border-slate-200 bg-white p-5">
-        <h3 className="font-semibold text-slate-800">امکان بازگشت وجه</h3>
+        <h3 className="font-semibold text-slate-800">بازگشت وجه</h3>
 
         {canRefund ? (
-          <>
-            <p className="mt-2 text-sm text-slate-600">
-              این پرداخت قابلیت بازگشت وجه دارد.
-            </p>
-
-            <p className="mt-3 font-semibold text-emerald-700" dir="ltr">
-              {formatMoney(refundableAmount.toString(), data.currency)}
-            </p>
-          </>
+          <RefundForm payment={data} refundableAmount={refundableAmount} />
         ) : (
-          <p className="mt-2 text-sm text-slate-500">
+          <p className="mt-3 text-sm text-slate-500">
             در حال حاضر امکان ثبت بازگشت وجه برای این پرداخت وجود ندارد.
           </p>
         )}

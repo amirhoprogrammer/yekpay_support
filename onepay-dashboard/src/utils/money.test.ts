@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatMoney, getCurrencyExponent, minorToDecimalString } from "./money";
+import { decimalToMinorString, formatMoney, getCurrencyExponent, minorToDecimalString } from "./money";
 
 describe("getCurrencyExponent", () => {
   it("follows ISO 4217", () => {
@@ -45,5 +45,28 @@ describe("formatMoney", () => {
 
   it("falls back to the raw value for a bad amount", () => {
     expect(formatMoney("abc", "EUR", "en-US")).toBe("abc EUR");
+  });
+});
+describe("decimalToMinorString", () => {
+  it("converts EUR and USD decimal values", () => {
+    expect(decimalToMinorString("12.50", 2)).toBe("1250");
+    expect(decimalToMinorString("0.05", 2)).toBe("5");
+  });
+
+  it("supports currencies with zero and three decimals", () => {
+    expect(decimalToMinorString("18000", 0)).toBe("18000");
+    expect(decimalToMinorString("45.250", 3)).toBe("45250");
+  });
+
+  it("supports Persian and Arabic digits", () => {
+    expect(decimalToMinorString("۱۲.۵۰", 2)).toBe("1250");
+    expect(decimalToMinorString("١٢.٥٠", 2)).toBe("1250");
+  });
+
+  it("rejects invalid values and excessive decimal places", () => {
+    expect(() => decimalToMinorString("-10", 2)).toThrow();
+    expect(() => decimalToMinorString("abc", 2)).toThrow();
+    expect(() => decimalToMinorString("12.345", 2)).toThrow();
+    expect(() => decimalToMinorString("12.5", 0)).toThrow();
   });
 });

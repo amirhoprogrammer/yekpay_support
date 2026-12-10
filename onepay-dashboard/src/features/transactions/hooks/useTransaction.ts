@@ -16,5 +16,20 @@ export function useTransaction(id: string | undefined) {
     },
 
     enabled: Boolean(id),
+
+    // Poll while at least one refund is pending.
+    refetchInterval: (query) => {
+      const data = query.state.data;
+
+      if (!data || data.type !== "payment") {
+        return false;
+      }
+
+      return data.refunds.some((refund) => refund.status === "pending")
+        ? 3000
+        : false;
+    },
+
+    refetchIntervalInBackground: false,
   });
 }
