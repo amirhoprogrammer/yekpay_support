@@ -24,6 +24,12 @@ const server = setupServer(...handlers);
 // Keep the original configuration so tests do not affect each other
 const originalRefundConfig = structuredClone(mockConfig.refund);
 
+const originalNetworkConfig = {
+  errorRate: mockConfig.errorRate,
+  minDelayMs: mockConfig.minDelayMs,
+  maxDelayMs: mockConfig.maxDelayMs,
+};
+
 // Register MSW lifecycle
 beforeAll(() => {
   server.listen({ onUnhandledFrame: "error" });
@@ -36,6 +42,13 @@ afterAll(() => {
 // Reset the database and use deterministic refund settings
 beforeEach(() => {
   resetDb();
+
+  // Disable random network failures during normal tests.
+  Object.assign(mockConfig, {
+    errorRate: 0,
+    minDelayMs: 0,
+    maxDelayMs: 0,
+  });
 
   Object.assign(mockConfig.refund, originalRefundConfig, {
     minDelayMs: 0,
@@ -54,6 +67,7 @@ beforeEach(() => {
 afterEach(() => {
   server.resetHandlers();
   Object.assign(mockConfig.refund, originalRefundConfig);
+  Object.assign(mockConfig, originalNetworkConfig);
   resetApiRateLimitForTests();
 });
 
