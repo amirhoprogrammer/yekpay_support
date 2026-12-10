@@ -1,15 +1,17 @@
+
 import { useNavigate } from "react-router-dom";
+
 import Button from "../components/ui/Button";
 import StatusBadge from "../features/transactions/components/StatusBadge";
-import {
-  PAGE_SIZE,
-  useTransactionFilters,
-} from "../features/transactions/hooks/useTransactionFilters";
+
+import { useTransactionFilters } from "../features/transactions/hooks/useTransactionFilters";
 import { useTransactions } from "../features/transactions/hooks/useTransactions";
+
 import {
   KNOWN_STATUSES,
   statusConfig,
 } from "../features/transactions/utils/statusConfig";
+
 import { cn } from "../utils/cn";
 import { getErrorMessage } from "../utils/errorMessage";
 import { formatIranTime } from "../utils/iranTime";
@@ -28,18 +30,30 @@ export default function TransactionsPage() {
     params,
   } = useTransactionFilters();
 
-  const { data, error, isPending, isError, isPlaceholderData, refetch } =
-    useTransactions(params);
+  const {
+    data,
+    error,
+    isPending,
+    isError,
+    isPlaceholderData,
+    refetch,
+  } = useTransactions(params);
 
-  const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;
+  // Calculate pages using the actual page size returned by the API.
+  const totalPages = data
+    ? Math.max(1, Math.ceil(data.total / data.size))
+    : 1;
 
   return (
     <div>
-      <h2 className="text-2xl font-bold text-slate-800">تراکنش‌های امروز</h2>
+      <h2 className="text-2xl font-bold text-slate-800">
+        تراکنش‌های امروز
+      </h2>
 
       {/* Search */}
       <input
         type="search"
+        aria-label="جستجوی تراکنش‌ها"
         value={searchInput}
         onChange={(event) => setSearchInput(event.target.value)}
         placeholder="شماره سفارش، ایمیل یا ۴ رقم آخر کارت"
@@ -50,6 +64,7 @@ export default function TransactionsPage() {
       <div className="mt-3 flex flex-wrap gap-2">
         {KNOWN_STATUSES.map((status) => {
           const active = statuses.includes(status);
+
           return (
             <button
               key={status}
@@ -69,75 +84,109 @@ export default function TransactionsPage() {
         })}
       </div>
 
-      {/* States */}
-      {isPending && <p className="mt-8 text-slate-500">در حال بارگذاری…</p>}
+      {/* Loading */}
+      {isPending && (
+        <p className="mt-8 text-slate-500" role="status">
+          در حال بارگذاری…
+        </p>
+      )}
 
+      {/* Error */}
       {isError && (
         <div className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4">
-          <p className="text-red-800">{getErrorMessage(error)}</p>
-          <Button className="mt-3" variant="outline" onClick={() => refetch()}>
+          <p className="text-red-800">
+            {getErrorMessage(error)}
+          </p>
+
+          <Button
+            className="mt-3"
+            variant="outline"
+            onClick={() => refetch()}
+          >
             تلاش دوباره
           </Button>
         </div>
       )}
 
-      {data && data.items.length === 0 && (
-        <p className="mt-8 text-slate-500">تراکنشی پیدا نشد.</p>
-      )}
-
-      {/* List */}
-      {data && data.items.length > 0 && (
+      {data && (
         <>
+          {/* Transaction count */}
           <p className="mt-6 text-sm text-slate-500">
             {data.total.toLocaleString("fa-IR")} تراکنش
           </p>
 
-          <div
-            className={cn("mt-3 space-y-3", isPlaceholderData && "opacity-60")}
-          >
-            {data.items.map((transaction) => (
-              <div
-                key={transaction.id}
-                className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4"
-              >
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <StatusBadge status={transaction.status} />
-                    {transaction.type === "refund" && (
-                      <span className="text-xs text-slate-500">بازگشت وجه</span>
-                    )}
-                    <span className="text-xs text-slate-400">
-                      {formatIranTime(transaction.createdAt)}
-                    </span>
+          {/* Transaction list */}
+          {data.items.length === 0 ? (
+            <p className="mt-8 text-slate-500">
+              تراکنشی پیدا نشد.
+            </p>
+          ) : (
+            <div
+              aria-busy={isPlaceholderData}
+              className={cn(
+                "mt-3 space-y-3",
+                isPlaceholderData && "opacity-60"
+              )}
+            >
+              {data.items.map((transaction) => (
+                <div
+                  key={transaction.id}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <StatusBadge status={transaction.status} />
+
+                      {transaction.type === "refund" && (
+                        <span className="text-xs text-slate-500">
+                          بازگشت وجه
+                        </span>
+                      )}
+
+                      <span className="text-xs text-slate-400">
+                        {formatIranTime(transaction.createdAt)}
+                      </span>
+                    </div>
+
+                    <p
+                      className="mt-2 font-semibold text-slate-800"
+                      dir="ltr"
+                    >
+                      {formatMoney(
+                        transaction.amount,
+                        transaction.currency
+                      )}
+                    </p>
+
+                    <p
+                      className="mt-1 truncate text-sm text-slate-600"
+                      dir="ltr"
+                    >
+                      {transaction.customer.email}
+                    </p>
+
+                    <p
+                      className="mt-1 text-xs text-slate-500"
+                      dir="ltr"
+                    >
+                      {transaction.orderId} · **** {transaction.card.last4}
+                    </p>
                   </div>
 
-                  <p className="mt-2 font-semibold text-slate-800" dir="ltr">
-                    {formatMoney(transaction.amount, transaction.currency)}
-                  </p>
-
-                  <p className="mt-1 truncate text-sm text-slate-600" dir="ltr">
-                    {transaction.customer.email}
-                  </p>
-
-                  <p className="mt-1 text-xs text-slate-500" dir="ltr">
-                    {transaction.orderId} · **** {transaction.card.last4}
-                  </p>
+                  <Button
+                    variant="outline"
+                    onClick={() =>
+                      navigate(
+                        `/transactions/${transaction.parentId ?? transaction.id}`
+                      )
+                    }
+                  >
+                    جزئیات
+                  </Button>
                 </div>
-
-                <Button
-                  variant="outline"
-                  // a refund opens its original payment
-                  onClick={() =>
-                    navigate(
-                      `/transactions/${transaction.parentId ?? transaction.id}`
-                    )
-                  }
-                >
-                  جزئیات
-                </Button>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
 
           {/* Pagination */}
           <div className="mt-6 flex items-center justify-between">
