@@ -1,75 +1,90 @@
-# React + TypeScript + Vite
+# پنل پذیرنده OnePay
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+داشبورد فارسی و راست‌چین برای مشاهده تراکنش‌های پذیرنده، جستجو و فیلتر، نمایش جزئیات پرداخت و ثبت بازگشت وجه کامل یا جزئی. مطابق صورت آزمون، Backend واقعی استفاده نشده و API با MSW در مرورگر شبیه‌سازی می‌شود.
 
-Currently, two official plugins are available:
+**نسخه آنلاین:** https://yekpay-support.vercel.app/
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## اجرا
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+npm install
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+npm test       # تست‌های Vitest
+npm run lint   # ESLint
+npm run build  # TypeScript و Vite production build
 ```
+
+## فناوری‌ها
+
+React 19، TypeScript 6، Vite 8، React Router، TanStack Query، Axios، Tailwind CSS 4، React Hook Form، Zod، MSW 3، Vitest و Lucide React.
+
+## امکانات
+
+- نمایش تراکنش‌های امروز بر اساس زمان ایران؛ جستجو با شماره سفارش، ایمیل و چهار رقم آخر کارت؛ فیلتر وضعیت و Pagination.
+- نمایش مجموع‌ها به تفکیک ارز و نوع تراکنش، مستقل از صفحه جاری.
+- جزئیات Payment همراه Refundهای قبلی، مشاهده مستقل Refund و ثبت بازگشت وجه کامل یا جزئی.
+- وضعیت Pending و نتیجه نهایی Refund، به‌روزرسانی تراکنش‌های جدید بدون Refresh.
+- رابط فارسی RTL و Responsive برای موبایل و دسکتاپ.
+
+## ساختار منتخب
+
+- `src/app`: Router، Query Client و بارگذاری تنبل صفحات.
+- `src/features`: قابلیت‌های تراکنش و Refund، شامل component، hook و type.
+- `src/services`: لایه درخواست‌های HTTP.
+- `src/mocks/handlers.ts`: Endpointهای Mock.
+- `src/mocks/db.ts`: دیتابیس موقت، indexها و ذخیره پاسخ‌های Idempotency.
+- `src/mocks/refundLogic.ts`: قواعد Refund، رزرو مبلغ Pending و Settlement.
+- `src/mocks/simulateNetwork.ts`: تأخیر، خطای 500 و Rate Limit.
+
+## تصمیم‌ها و فرض‌های محصول
+
+- «امروز» بر اساس منطقه زمانی تهران تعیین می‌شود؛ timestampهای API در UTC هستند و در رابط به زمان ایران نمایش داده می‌شوند.
+- مبلغ‌ها به‌صورت رشته و در کوچک‌ترین واحد ارز نگهداری می‌شوند؛ محاسبات با `BigInt` انجام می‌شود.
+- ارزهای متفاوت با هم جمع یا تبدیل نمی‌شوند؛ مجموع‌ها جداگانه بر اساس ارز و نوع گزارش می‌شوند.
+- بازه تاریخ `from` شامل و `to` غیرشامل است.
+- دلیل Refund در نسخه اول اجباری فرض شده است.
+- در موبایل، Sidebar به Drawer تبدیل می‌شود تا فضای محتوای اصلی حفظ شود.
+
+**پرسش‌هایی برای مدیر محصول و فرض نسخه اول:** آیا Pending و Under Review در جمع مالی منظور شوند؟ آیا کارمزد باید در کارت‌های خلاصه جدا نمایش داده شود؟ آیا دلیل Refund اجباری است؟ آیا تبدیل ارز به ارز پایه لازم است؟ در نسخه فعلی، وضعیت‌ها در داده حفظ می‌شوند، مبلغ و کارمزد فیلدهای مجزا هستند، دلیل Refund غیرخالی است و مجموع هر ارز مستقل نمایش داده می‌شود؛ تبدیل ارز انجام نمی‌شود.
+
+## API و رفتار Mock
+
+| Endpoint | کاربرد |
+|---|---|
+| `GET /api/v1/ping` | Health Check |
+| `GET /api/v1/transactions` | فیلتر، جستجو، Pagination و مجموع‌ها |
+| `GET /api/v1/transactions/:id` | جزئیات؛ Payment همراه Refundهای مرتبط |
+| `POST /api/v1/transactions/:id/refunds` | ثبت Refund با `Idempotency-Key` |
+
+Mock، تأخیر GET حدود ۳۰۰ تا ۱۰٬۰۰۰ میلی‌ثانیه، تأخیر Refund حدود ۱٬۰۰۰ تا ۱۰٬۰۰۰ میلی‌ثانیه، احتمال خطای 500 حدود ۵٪، محدودیت ۵ درخواست در ثانیه و Settlement پس از ۱۰ تا ۳۰ ثانیه را شبیه‌سازی می‌کند. Refund ابتدا Pending است و سپس با احتمال تنظیم‌شده Succeeded یا Failed می‌شود. پاسخ 429 شامل `Retry-After` است.
+
+### Idempotency و محدودیت‌ها
+
+تکرار `Idempotency-Key` با بدنه یکسان، پاسخ ذخیره‌شده را برمی‌گرداند و Refund جدید نمی‌سازد؛ همان کلید با بدنه متفاوت پاسخ 409 دارد. پس از Timeout با پاسخ 504 ممکن است Refund ثبت شده باشد یا نشده باشد؛ Retry باید با همان کلید و بدنه انجام شود.
+
+Mock در حافظه مرورگر است و با Reload پاک می‌شود. همچنین کلید و بدنه درخواست نامشخص Refund در State فرم نگهداری می‌شوند و پس از خروج از صفحه یا Reload پایدار نیستند. بنابراین Retry امن تا وقتی کلید اصلی حفظ شده برقرار است؛ تضمین پایدار پس از Reload به نگهداری idempotency در Backend و بازیابی درخواست نیاز دارد.
+
+## پاسخ سؤال‌های کتبی آزمون
+
+**۱. آیا Retry می‌تواند باعث Refund دوباره شود؟** در همان جریان فرم، Retry با همان کلید و بدنه پاسخ قبلی را می‌گیرد؛ کلید یکسان با بدنه متفاوت 409 می‌دهد. اما چون کلید و بدنه در نسخه فعلی فقط در State فرم هستند، پس از Reload ممکن است از دست بروند. اگر درخواست قبلی با وجود Timeout ثبت شده باشد و کاربر درخواست تازه‌ای با کلید جدید بسازد، Refund دوم ممکن است. نسخه واقعی باید این وضعیت را با Idempotency پایدار سمت سرور و امکان بازیابی درخواست پوشش دهد.
+
+**۲. اختلاف جمع داشبورد و گزارش تسویه را چگونه بررسی می‌کنم؟** ابتدا تعریف دو گزارش را یکسان می‌کنم: روز بر اساس منطقه زمانی تهران و مرزهای بازه، ارز، وضعیت‌های مشمول، تفاوت Payment و Refund و نحوه محاسبه کارمزد. سپس تراکنش‌های همان بازه را با شناسه و وضعیت تطبیق می‌دهم و مجموع هر ارز را جداگانه محاسبه می‌کنم. جمع مبلغ ناخالص تراکنش‌ها لزوماً با مبلغ خالص تسویه پس از Refund و کارمزد برابر نیست.
+
+**۳. در ۵۰٬۰۰۰ تراکنش روزانه چه چیزی گلوگاه می‌شود؟** پیمایش و مرتب‌سازی داده‌های درون حافظه برای Backend واقعی مقیاس‌پذیر نیست. داده باید به دیتابیس پایدار منتقل شود؛ روی زمان ثبت، وضعیت، سفارش و فیلدهای جستجو index ایجاد شود و فیلتر، Pagination و مجموع‌ها سمت سرور محاسبه شوند. در صورت رشد بیشتر، Cursor Pagination و cache بررسی می‌شوند.
+
+## دو پیشنهاد برای Backend
+
+1. ذخیره پایدار و اتمیک کلید Idempotency، fingerprint، پاسخ اولیه و وضعیت عملیات در storage مشترک؛ برای جلوگیری از ثبت تکراری پس از Reload، restart یا اجرای چند instance.
+2. پشتیبانی از فیلتر و Cursor Pagination سمت سرور، index فیلدهای پرتکرار و مجموع‌های تفکیک‌شده بر اساس ارز/وضعیت با تعریف روشن بازه زمانی.
+
+## وضعیت و موارد تحویل
+
+آخرین خروجی گزارش‌شده: **۸ فایل تست و ۷۶ تست موفق**، Build موفق و Lint بدون خطا و هشدار. بعد از هر تغییر جدید، فرمان‌ها دوباره اجرا شوند.
+
+- زمان واقعی صرف‌شده به تفکیک تحلیل، پیاده‌سازی، تست و مستندسازی: **[توسط نویسنده تکمیل شود]**.
+- QA دستی نسخه آنلاین را روی موبایل و دسکتاپ انجام دهید و نتیجه را ثبت کنید.
+- لینک مخزن Git: **[لینک مخزن را وارد کنید]**.
+- ویدئوی معرفی حداکثر پنج دقیقه‌ای را با صدای خودتان ضبط کنید.
